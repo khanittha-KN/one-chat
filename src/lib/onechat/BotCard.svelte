@@ -20,7 +20,6 @@
     import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
     import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
     import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-    import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
     import Bot from "@lucide/svelte/icons/bot";
     import PenLine from "@lucide/svelte/icons/pen-line";
     import Send from "@lucide/svelte/icons/send";
@@ -31,13 +30,14 @@
     import * as Dialog from "$lib/components/ui/dialog/index.js";
     import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
     import Status from "./ui/Status.svelte";
-    import { BOT, TODAY, money, maskNo, nowT } from "./data.js";
+    import { BOT, TODAY, money, maskNo, nowT, walletShot } from "./data.js";
     import { chApi, aiChannel, sendText, openSettings } from "./store.svelte.js";
     import CircleCheck from "@lucide/svelte/icons/circle-check";
     import X from "@lucide/svelte/icons/x";
     import { db, st, bindMember, findMembers, push, lookup, setAiMode, aiModeOf, setView, pwOpen } from "./store.svelte.js";
     // v3 = แบบที่ 3 (ไวร์เฟรม SmartBOT): part "bar" = แถบสถานะใต้หัวห้องแชท · part "draft" = แถบคำตอบที่ AI แนะนำเหนือช่องพิมพ์
     let { c, head, v2 = false, v3 = false, part = "bar" } = $props();
+    const compact = $derived(v2 || v3); // กรอบร่าง AI แบบเตี้ย (แบบ 2 และแบบแถบบน)
 
     const b = $derived(c.bot || {});
     const k = $derived(b.kind);
@@ -61,12 +61,14 @@
     // เดิม (เคสเจ): ระบุบัญชีจากเบอร์ไม่ได้ ⇒ AI ร่างขอ username + แถบเหลืองบอกแอดมินว่าเพราะอะไร · ไม่มีปุ่มผูกบัญชี (ประชุม 18 ธ.ค. 2026 ช่วงเย็น)
     const mp = $derived(k === "bind" && !!b.bind?.multi && !b.bind?.done && !found);
     const reask = $derived(nf || mp); // ร่างขอข้อมูลใหม่ทันที ไม่ต้องกดปุ่มก่อน
+    // ข้อมูลไม่ครบ / ไม่พบ ⇒ ขอภาพหน้าจอหน้ากระเป๋าเงินบนเว็บไซต์ (มี username + เบอร์) แทนให้ลูกค้าพิมพ์ username เอง (ประชุม 18 ธ.ค. 2026 · เจ้าของงานสั่ง 18 ธ.ค. 2026)
+    const SHOT_ASK = "รบกวนคุณลูกค้าแคปหน้าจอหน้ากระเป๋าเงินบนเว็บไซต์ส่งมาในแชทนี้ค่ะ";
     // ไม่พบสมาชิก (เคส Kan P.): กดผูกบัญชี ⇒ แจ้งลูกค้าว่าค้นไม่เจอ ขอให้ส่งข้อมูลใหม่ (เจ้าของงานสั่ง 17 ธ.ค. 2026)
     const ASK_TEXT = $derived(
         b.bind?.askText ||
         (many.length
-            ? "พบหลายบัญชีที่ใกล้เคียงกันค่ะ รบกวนแจ้ง username เต็ม หรือเบอร์โทรที่ใช้สมัครค่ะ"
-            : "ไม่พบบัญชีจาก" + (b.bind?.sent || "ข้อมูลนี้") + " ค่ะ รบกวนตรวจสอบแล้วส่ง username หรือเบอร์โทรที่ใช้สมัครอีกครั้งค่ะ"),
+            ? "พบหลายบัญชีที่ใกล้เคียงกันค่ะ " + SHOT_ASK
+            : "ไม่พบบัญชีจาก" + (b.bind?.sent || "ข้อมูลนี้") + " ค่ะ " + SHOT_ASK),
     );
     // ผูกได้ 1 ต่อ 1: ยูสนี้ผูกกับแชทอื่นอยู่แล้ว?
     const taken = $derived(found ? db.cases.find((x) => x.id !== c.id && !x.unbound && x.user.username === found.user.username) : null);
@@ -170,31 +172,6 @@
     });
     const HdIcon = $derived(hd.icon);
 
-    // ---- แบบที่ 3: แถบสถานะใต้หัวห้องแชท (ไวร์เฟรม SmartBOT) · ใช้ข้อความชุดเดิมของกล่องบอท ----
-    const BAR = { brand: "bg-brand/10", info: "bg-info/10", warning: "bg-warning/10", destructive: "bg-destructive/10", success: "bg-success/10", muted: "bg-surface-chrome" };
-    const TXT = { brand: "text-brand", info: "text-info", warning: "text-warning", destructive: "text-destructive", success: "text-success", muted: "text-muted-foreground" };
-    const bar = $derived.by(() => {
-        const m = MODE[aiModeOf(c)];
-        if (!show) return { tone: "muted", icon: Bot, title: "Smart Bot · " + m[0], sub: m[1] || "Smart Bot ไม่ตอบลูกค้าในแชทนี้" };
-        if (apiFixed) return { tone: "success", icon: CircleCheck, title: "เปิดการส่งผ่าน Messaging API แล้ว", sub: "หากผู้ช่วย (OA) ไม่ได้เข้าสู่ระบบ บอทจะส่งข้อความผ่าน Messaging API แทน (ใช้โควตาข้อความ push) · สำหรับข้อความนี้ โปรดตอบลูกค้าด้วยตนเอง" };
-        if (failOn) return { tone: "destructive", icon: CircleAlert, title: b.fail.title, sub: b.fail.note + " · " + API_HINT };
-        if (done) return { tone: "success", icon: CircleCheck, title: "ผูกบัญชีเรียบร้อยแล้ว", sub: lead };
-        if (pwDone) return { tone: "success", icon: CircleCheck, title: "เปลี่ยนรหัสผ่านเรียบร้อยแล้ว", sub: lead };
-        if (k === "bind") {
-            if (taken) return { tone: "warning", icon: TriangleAlert, title: "ขอข้อมูลบัญชีที่ผูกกับแชทอื่น", sub: lead + " · " + TAKEN_NOTE };
-            if (nf && !b.bind?.waiting) return { tone: "info", icon: SearchX, title: "ไม่พบบัญชีที่ลูกค้าส่งมา", sub: lead };
-            if (mp && !b.bind?.waiting) return { tone: "warning", icon: TriangleAlert, title: b.bind.multi.title, sub: lead + " · " + MP_NOTE };
-            if (mp) return { tone: "muted", icon: Clock, title: b.bind.multi.wait, sub: lead };
-            if (b.bind?.asked || nf)
-                return many.length
-                    ? { tone: "muted", icon: Clock, title: "รอลูกค้ายืนยันบัญชี", sub: "พบ " + many.length + " บัญชีที่ตรงกับ" + (b.bind.sent || ' "' + b.bind.q + '"') + " · โปรดยืนยันบัญชีที่ถูกต้องกับลูกค้าก่อนผูกบัญชี" }
-                    : { tone: "muted", icon: Clock, title: "รอลูกค้าส่งข้อมูลอีกครั้ง", sub: 'ไม่พบบัญชีที่ตรงกับ "' + b.bind.q + '" · โปรดแจ้งให้ลูกค้าส่งข้อมูลอีกครั้งก่อนผูกบัญชี' };
-            return { tone: "info", icon: Link2, title: "ลูกค้าขอผูกบัญชี", sub: lead };
-        }
-        if (!lead && draftOn) return { tone: "info", icon: Sparkles, title: "AI ร่างคำตอบไว้ให้แล้ว", sub: topic ? "ลูกค้าถาม: " + topic : "" };
-        return { tone: "info", icon: MessageSquareText, title: "ส่งต่อแอดมิน", sub: [topic, lead].filter(Boolean).join(" · ") };
-    });
-    const BarIcon = $derived(bar.icon);
     const TAKEN_NOTE = $derived(taken ? "บัญชีนี้ผูกกับแชท LINE \"" + taken.name + "\" แล้ว · 1 บัญชีผูกได้กับ 1 แชทเท่านั้น โปรดยืนยันตัวตนกับลูกค้าก่อนให้ข้อมูลบัญชี หากต้องการย้ายมาแชทนี้ โปรดยกเลิกการผูกเดิมก่อน" : "");
     const API_HINT = "เปิดส่งผ่าน Messaging API ในหน้าตั้งค่าแล้ว Smart Bot จะตอบลูกค้าให้ทันที";
     const MP_NOTE = $derived(b.bind?.multi?.note || "");
@@ -282,9 +259,12 @@
             const hit = (x) => x.user.username === bb.reply || x.user.mobile === bb.reply;
             const fromPick = (bb.pick || []).find(hit);
             const mem = fromPick || db.cases.find(hit);
-            const isNo = /^\d+$/.test(bb.reply);
-            push(c, "cust", bb.replyText || bb.reply + " ครับ");
-            if (mem) c.bot.bind = { text: "ลูกค้าส่ง" + (isNo ? "เบอร์ " : "ยูสเซอร์ ") + bb.reply + " มา · บอทค้นแล้วตรง 1 ยูส: " + mem.user.username + (isNo ? "" : " (เบอร์ " + mem.user.mobile + ")"), ...(fromPick ? { member: mem } : { match: mem.id }), answer: bb.answer, t: nowT() };
+            const isNo = !bb.shot && /^\d+$/.test(bb.reply);
+            // ลูกค้าส่งภาพหน้ากระเป๋าเงิน ⇒ บอทอ่าน username จากภาพแล้วค้นบัญชี
+            if (bb.shot) push(c, "cust", "", { action: "image", src: walletShot(bb.reply, mem?.user.mobile), name: "หน้ากระเป๋าเงิน" });
+            else push(c, "cust", bb.replyText || bb.reply + " ครับ");
+            const sent = bb.shot ? "ภาพหน้ากระเป๋าเงิน" : (isNo ? "เบอร์ " : "ยูสเซอร์ ") + bb.reply;
+            if (mem) c.bot.bind = { text: "ลูกค้าส่ง" + sent + " มา · บอทค้นแล้วตรง 1 ยูส: " + mem.user.username + (isNo ? "" : " (เบอร์ " + mem.user.mobile + ")"), ...(fromPick ? { member: mem } : { match: mem.id }), answer: bb.answer, t: nowT() };
         }, 1500);
     }
     // หน้าต่างเลือกบัญชี: ไม่แน่ใจ ⇒ ปิดหน้าต่าง แล้วร่างข้อความถามลูกค้าก่อน (แบบปอนด์)
@@ -356,10 +336,10 @@
 {#snippet action()}
     {#if !failOn}
         {#if k === "bind" && (b.bind?.asked || (reask && b.bind?.waiting))}
-            <Status icon={Clock} class="shrink-0">{nf ? "รอลูกค้าส่งข้อมูลอีกครั้ง" : mp ? b.bind.multi.wait : "รอลูกค้ายืนยันบัญชี"}</Status>
+            <Status icon={Clock} class="shrink-0">{nf ? "รอลูกค้าส่งภาพหน้ากระเป๋าเงิน" : mp ? b.bind.multi.wait : "รอลูกค้ายืนยันบัญชี"}</Status>
         {:else if k === "bind" && !done && !taken && !reask}
             <Button size="sm" class="shrink-0" onclick={bind}><Link2 data-icon="inline-start" />ผูกบัญชี</Button>
-        {:else if k === "password" && !pwDone && (v3 || !draftOn)}
+        {:else if k === "password" && !pwDone && !draftOn}
             <Button variant="outline" size="sm" class="shrink-0" onclick={goPw}><KeyRound data-icon="inline-start" />เปลี่ยนรหัสผ่าน</Button>
         {/if}
         <!-- ไม่มีปุ่ม "ให้บอทตอบ" ในกล่องแบบใหม่แล้ว (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
@@ -389,6 +369,11 @@
 {/snippet}
 
 {#snippet extras()}
+    {@render notes()}
+    {@render draftBox()}
+{/snippet}
+
+{#snippet notes()}
     {#if apiFixed}
         <!-- แก้แล้วจากหน้าตั้งค่า ⇒ บอกก่อนแล้วค่อยหาย (แอดมินกดปิดเอง ไม่หายตามเวลา) -->
         <div class="border-success/50 bg-success/10 flex items-start gap-2 rounded-md border px-2.5 py-1.5" role="status">
@@ -436,19 +421,26 @@
         </p>
     {/if}
 
+{/snippet}
+
+{#snippet draftBox()}
     {#if draftOn}
         <!-- AI ช่วยร่าง ⇒ กรอบเส้นประสีเขียว (เจ้าของงานโอเค) · ปุ่ม "ใช้ข้อความนี้" + "ส่งเลย" ทางขวา -->
         <!-- แบบ 2: กรอบเต็มความกว้างกล่อง (เจ้าของงานสั่ง 18 ธ.ค. 2026 ยกเลิกกรอบกว้างตามข้อความ) · ความสูงตามข้อความ (hug) สูงสุด 128px ≈ 6 บรรทัด เกินนั้นเลื่อนอ่าน -->
         <div class={"border-brand/50 bg-brand/5 flex items-end gap-2 rounded-lg border border-dashed py-1.5 ps-2.5 pe-1.5"} role="group" aria-labelledby={"botD-" + c.id}>
-            <div class={"min-w-0 flex-1 " + (v2 ? "max-h-32 overflow-y-auto text-sm" : "")}>
+            <div class={"min-w-0 flex-1 " + (compact ? "max-h-32 overflow-y-auto text-sm" : "")}>
                 <!-- แบบ 2: ป้ายอยู่บรรทัดเดียวกับข้อความ ให้กล่องเตี้ยลง (เจ้าของงานสั่ง 18 ธ.ค. 2026 · ยังกินพื้นที่) -->
-                <span id={"botD-" + c.id} class={"text-brand text-xs font-semibold " + (v2 ? "me-1.5 inline-flex items-center gap-1 align-baseline" : "block")}>{#if v2}<Sparkles class="size-3 self-center" aria-hidden="true" />AI แนะนำ{:else}คำตอบที่ AI แนะนำ{/if}</span>{#if v2}<span class="sr-only">:</span>{/if}
-                {#if v2}<span class="whitespace-pre-line">{draft}</span>{:else}<p class="max-h-16 overflow-y-auto text-sm whitespace-pre-line">{draft}</p>{/if}
+                <span id={"botD-" + c.id} class={"text-brand text-xs font-semibold " + (compact ? "me-1.5 inline-flex items-center gap-1 align-baseline" : "block")}>{#if compact}<Sparkles class="size-3 self-center" aria-hidden="true" />AI แนะนำ{:else}คำตอบที่ AI แนะนำ{/if}</span>{#if compact}<span class="sr-only">:</span>{/if}
+                {#if compact}<span class="whitespace-pre-line">{draft}</span>{:else}<p class="max-h-16 overflow-y-auto text-sm whitespace-pre-line">{draft}</p>{/if}
             </div>
             <!-- ลืมรหัสผ่าน: ปุ่มเปลี่ยนรหัสผ่านอยู่คู่กับร่างคำตอบ (ร่างเสนอว่าแอดมินเปลี่ยนให้ได้) แทนแถวแยกที่มีปุ่มเดียว (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
             <!-- ปุ่มเปลี่ยนรหัสผ่าน + ใช้ข้อความนี้ วางแถวเดียวกัน (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
             <div class="flex shrink-0 items-center gap-1.5">
-                {#if k === "password" && !pwDone}<Button variant="outline" size="xs" class="bg-card" onclick={goPw}><KeyRound data-icon="inline-start" />เปลี่ยนรหัสผ่าน</Button>{/if}
+                <!-- เปลี่ยนรหัสผ่าน = ไปทำงานที่แผงสมาชิก ไม่ใช่ปุ่มของร่าง ⇒ ปุ่มแบบลิงก์สีแบรนด์ + เส้นคั่น ให้ต่างจาก "ใช้ข้อความนี้" (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
+                {#if k === "password" && !pwDone}
+                    <Button variant="ghost" size="xs" class="text-brand hover:text-brand hover:bg-brand/10" onclick={goPw}><KeyRound data-icon="inline-start" />เปลี่ยนรหัสผ่าน</Button>
+                    <span class="bg-border h-4 w-px" aria-hidden="true"></span>
+                {/if}
                 <Button variant="outline" size="xs" class="bg-card" onclick={useDraft}><PenLine data-icon="inline-start" />ใช้ข้อความนี้</Button>
                 {#if canSend}<Button size="xs" onclick={sendNow}><Send data-icon="inline-start" />ส่งเลย</Button>{/if}
             </div>
@@ -457,49 +449,38 @@
 {/snippet}
 
 {#if v3 && part === "draft"}
-    <!-- แบบที่ 3 · ส่วนล่าง (ไวร์เฟรม SmartBOT): แถบคำตอบที่ AI แนะนำ เหนือช่องพิมพ์ · ปุ่ม "ไม่ใช้ร่างนี้" ซ่อนร่างของแชทนี้ -->
-    {#if draftOn && !b.noDraft}
-        <section class="border-brand/50 bg-brand/5 flex flex-col gap-1.5 rounded-lg border border-dashed px-3 py-2" aria-labelledby={"botD-" + c.id}>
-            <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                <Sparkles class="text-brand size-3.5" aria-hidden="true" /><span id={"botD-" + c.id} class="text-brand font-semibold">คำตอบที่ AI แนะนำ</span>
-                <span class="text-muted-foreground">ลูกค้ายังไม่เห็นข้อความนี้ · กด "ส่งเลย" หรือ "ใช้ข้อความนี้" เพื่อแก้ก่อนส่ง</span>
-            </p>
-            <div class="flex flex-wrap items-end gap-2">
-                <p class="bg-card max-h-20 min-w-0 flex-1 basis-72 overflow-y-auto rounded-md border px-2.5 py-1.5 text-sm whitespace-pre-line">{draft}</p>
-                <span class="flex shrink-0 gap-1.5">
-                    <Button variant="outline" size="sm" onclick={() => (c.bot.noDraft = true)}>ไม่ใช้ร่างนี้</Button>
-                    <Button variant="outline" size="sm" class="bg-card" onclick={useDraft}><PenLine data-icon="inline-start" />ใช้ข้อความนี้</Button>
-                    {#if canSend}<Button size="sm" onclick={sendNow}><Send data-icon="inline-start" />ส่งเลย</Button>{/if}
-                </span>
-            </div>
-        </section>
-    {/if}
+    <!-- แบบแถบบน (พี่บิ๊กเสนอ · ประชุม 18 ธ.ค. 2026): ส่วนล่างเหลือแค่คำตอบที่ AI แนะนำ เหนือช่องพิมพ์ · ไม่มีร่าง ⇒ ไม่มีอะไรเลย -->
+    {#if draftOn}<div class="text-xs">{@render draftBox()}</div>{/if}
 {:else if v3}
-    <!-- แบบที่ 3 · แถบสถานะใต้หัวห้องแชท (ไวร์เฟรม SmartBOT): ประโยคเดียวบอกว่าตอนนี้เป็นอย่างไร + ปุ่มหลัก + โหมด AI · ข้อมูลชุดเดิม -->
+    <!-- แบบแถบบน (พี่บิ๊กเสนอ · ประชุม 18 ธ.ค. 2026 · เจ้าของงานสั่ง 18 ธ.ค. 2026): ข้อความสรุปของบอทอยู่ในแถบใต้หัวห้องแชท
+         ใช้ชิ้นเดียวกับแบบ 2 (หัวบรรทัดเดียว + ปุ่มโหมด AI ย่อ) ให้แถบเตี้ย · ห้องแชทไม่ถูกกล่องล่างดันขึ้น -->
     <fieldset disabled={st.support} class="contents">
-        <section class={"flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-3 py-2 " + BAR[bar.tone]} aria-label="สถานะ Smart Bot ในแชทนี้">
-            <span class={"bg-card grid size-8 shrink-0 place-items-center rounded-md shadow-xs " + TXT[bar.tone]} aria-hidden="true"><BarIcon class="size-4.5" /></span>
-            <div class="min-w-0 flex-1 basis-64 leading-snug">
-                <p class="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold">{bar.title}{#if show && b.pred}<Status tone="warning">ตัวอย่างคาดการณ์</Status>{/if}</p>
-                <p class="text-foreground/75 text-xs">
-                    {bar.sub}{#if show && t}<span class="tabular-nums"> · สรุปโดย Smart Bot {TODAY} {t}</span>{/if}
-                </p>
+        <section class="bg-surface-chrome flex flex-col gap-1.5 border-b px-3 py-1.5 text-xs" aria-label="Smart Bot ของลูกค้านี้">
+            <div class="flex items-center gap-2">
+                <span class={"grid size-6 shrink-0 place-items-center rounded-md " + TONE[hd.tone]} aria-hidden="true"><HdIcon class="size-3.5" /></span>
+                <div class="flex min-w-0 flex-1 items-center gap-1.5 leading-tight">
+                    <p id={"botT-" + c.id} class="max-w-[60%] shrink-0 truncate text-sm font-semibold">{hd.text}</p>
+                    {#if show}
+                        <span class="text-muted-foreground min-w-0 truncate">· สรุปโดย Smart Bot{#if t}<span class="tabular-nums"> · {TODAY} {t}</span>{/if}</span>
+                        {#if b.pred}<Status tone="warning" class="shrink-0">ตัวอย่างคาดการณ์</Status>{/if}
+                    {:else}
+                        <span class="text-muted-foreground min-w-0 truncate">· {MODE[aiModeOf(c)][1] || "Smart Bot ไม่ตอบลูกค้าในแชทนี้"}</span>
+                    {/if}
+                </div>
+                {#if show && !lead}{@render action()}{/if}
+                {@render modeMenu("xs")}
             </div>
-            {#if failOn && !apiFixed}
-                <Button variant="outline" size="sm" class="bg-card shrink-0" onclick={enableApi}><PlugZap data-icon="inline-start" />เปิดส่งผ่าน Messaging API</Button>
-            {:else if show}
-                {@render action()}
+            {#if show && (lead || failOn || apiFixed || taken || mp || b.bind?.asked)}
+                <div class="flex flex-col gap-1.5 ps-8" role="group" aria-labelledby={"botT-" + c.id}>
+                    {#if lead}
+                        <div class="flex items-center gap-2">
+                            <p class="min-w-0 flex-1 text-sm">{#if k !== "bind" && !pwDone}<span class="text-muted-foreground">ส่งต่อแอดมิน · </span>{/if}{lead}</p>
+                            {@render action()}
+                        </div>
+                    {/if}
+                    {@render notes()}
+                </div>
             {/if}
-            {#if apiFixed}
-                <Button variant="ghost" size="icon-xs" class="shrink-0" aria-label="ปิดข้อความแจ้ง" onclick={() => (c.bot.fail.ack = true)}><X /></Button>
-            {/if}
-            <!-- โหมด AI ของลูกค้านี้: วางให้เห็นและกดเลือกได้ทันที (เจ้าของงานสั่ง 17 ธ.ค. 2026: เอาออกมาเลือกข้างนอก ไม่ซ่อนในเมนู) -->
-            <ToggleGroup.Root type="single" variant="outline" size="sm" class="bg-card shrink-0" aria-label="โหมด AI ของลูกค้านี้" bind:value={() => c.ai || "channel", (v) => v && setAiMode(c, v === "channel" ? null : v)}>
-                <ToggleGroup.Item value="channel" class="h-7 px-2.5 text-xs" title={"ใช้ค่าของช่องทาง (ตอนนี้: " + MODE[aiChannel(c)][0] + ")"}>ใช้ค่าของช่องทาง</ToggleGroup.Item>
-                {#each ["auto", "draft", "off"] as v (v)}
-                    <ToggleGroup.Item value={v} class="h-7 px-2.5 text-xs">{MODE[v][0]}</ToggleGroup.Item>
-                {/each}
-            </ToggleGroup.Root>
         </section>
     </fieldset>
 {:else if v2}
