@@ -11,7 +11,7 @@
     import { Button } from "$lib/components/ui/button/index.js";
     import FoldCard from "../ui/FoldCard.svelte";
     import PasswordInput from "../ui/PasswordInput.svelte";
-    import { st, pwOpen, pwCancel, pwSave, pwConfirm, pwHide } from "../store.svelte.js";
+    import { st, pwOpen, pwCancel, pwSave, pwConfirm, pwHide, NO_PERM } from "../store.svelte.js";
     let { c } = $props();
     const u = $derived(c.user);
 </script>
@@ -26,7 +26,8 @@
 
 <FoldCard {c} title="รหัสผ่านลูกค้า" contentClass="gap-3">
     {#if !st.pw.open}
-        <Button variant="outline" size="sm" onclick={pwOpen}><KeyRound data-icon="inline-start" />เปลี่ยนรหัสผ่านลูกค้า</Button>
+        <Button id="pwBtn" variant="outline" size="sm" disabled={st.support} onclick={pwOpen}><KeyRound data-icon="inline-start" />เปลี่ยนรหัสผ่านลูกค้า</Button>
+        {#if st.support}<p class="text-muted-foreground text-xs">เปลี่ยนรหัสผ่าน: {NO_PERM}</p>{/if}
         {#if st.pw.msg}<p class="text-success flex items-start gap-1.5 text-sm" role="status"><CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{st.pw.msg}</p>{/if}
         {#if st.pw.shown}
             <div class="bg-muted/50 flex items-center gap-2 rounded-lg border p-3">

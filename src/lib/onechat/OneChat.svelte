@@ -5,9 +5,11 @@
     import List from "@lucide/svelte/icons/list";
     import MessagesSquare from "@lucide/svelte/icons/messages-square";
     import UserRound from "@lucide/svelte/icons/user-round";
+    import Lock from "@lucide/svelte/icons/lock";
     import * as Card from "$lib/components/ui/card/index.js";
     import * as Empty from "$lib/components/ui/empty/index.js";
-    import { st, cur, visible, closeCase, setView } from "./store.svelte.js";
+    import { st, cur, visible, closeCase, setView, SUPPORT_LABEL, openDemo } from "./store.svelte.js";
+    import { onMount } from "svelte";
     import Login from "./Login.svelte";
     import ChannelFilter from "./ChannelFilter.svelte";
     import TopBar from "./TopBar.svelte";
@@ -36,8 +38,14 @@
     // แชทที่เปิดอยู่ยังอยู่ใน Channel ที่ติ๊กหรือไม่ — ไม่อยู่ ⇒ ไม่แสดงห้องแชทและข้อมูลลูกค้า
     const shown = $derived(visible().some((c) => c.id === st.cur));
 
+    // ลิงก์รายเคส: ?case=c37&box=2 ⇒ เปิดเคสนั้นเลย (นำเสนอลูกค้า)
+    onMount(() => {
+        const q = new URLSearchParams(location.search);
+        if (q.get("case")) openDemo(q.get("case"), q.get("box"));
+    });
+
     function onKey(e) {
-        if (e.key === "F4" && st.page === "console" && st.loggedIn && shown) {
+        if (e.key === "F4" && st.page === "console" && st.loggedIn && shown && !st.support) {
             e.preventDefault();
             closeCase(cur());
         }
@@ -52,6 +60,10 @@
     <!-- ไม่มีแถบ Merchant ถาวรแล้ว (เจ้าของงานสั่ง 15 ต.ค. 2026) — เลือก Channel จากแผงสไลด์ขวา (ChannelFilter) ⇒ คอนโซลได้ความกว้างเต็มจอ -->
     <div class="flex h-svh min-h-0 flex-col">
         <TopBar />
+        <!-- โหมด support (staging 17 ธ.ค. 2026): แถบบอกโหมดใต้แถบบน -->
+        {#if st.support}
+            <p class="bg-surface-chrome text-muted-foreground flex shrink-0 items-center justify-center gap-1.5 border-b px-3 py-1.5 text-sm" role="status"><Lock class="size-4" aria-hidden="true" />{SUPPORT_LABEL}</p>
+        {/if}
         <div class="flex min-h-0 flex-1">
             <main class="bg-surface-page flex min-h-0 min-w-0 flex-1 flex-col">
                 <div class="flex h-full min-h-0 flex-col" hidden={st.page !== "console"}>

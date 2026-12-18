@@ -3,7 +3,7 @@ import { toast as sonner } from "svelte-sonner";
 import { playChime } from "./sound.svelte.js";
 import {
     ME, merchants, money, chatChannels, canChat, BANKS, COACC, CARDS, bankOf, seedCases, seedAnnounces, nowT, slipData, tabOf,
-    SETMAP, SET_TABS, TODAY, typeLabel, pingOf, chanByName, PLATFORM, TG_BOTS, agents, agentOf, merch, platformOf, P2P_ACC, p2pAcc, thDateTime, userLabel,
+    SETMAP, SET_TABS, TODAY, typeLabel, pingOf, chanByName, PLATFORM, TG_BOTS, agents, agentOf, merch, platformOf, P2P_ACC, p2pAcc, thDateTime, userLabel, CH_AI, BOT,
 } from "./data.js";
 
 // เครดิต: confirm = ขั้นยืนยันก่อนปรับจริง (เว็บจริง 27 ต.ค. 2026)
@@ -141,6 +141,13 @@ function logBind(c, act, user, fullname, prev) {
 
 export const st = $state({
     loggedIn: false,
+    // โหมด support ดูอย่างเดียว (staging 17 ธ.ค. 2026) · ต้นแบบเปิด/ปิดจากเมนู ☰ (ระบบจริงผูกกับบัญชี support)
+    support: false,
+    // เฉพาะต้นแบบ: กล่องบอทแบบใหม่ (ตามประชุมทีมดีไซน์ 17 ธ.ค. 2026) เทียบกับแบบปัจจุบัน
+    botNew: true, // ใช้กล่องแบบ 2 เป็นค่าเริ่มต้น · เอาตัวเลือกแบบอื่นออกจากเมนู (เจ้าของงานสั่ง 18 ธ.ค. 2026) · ?box=0|1|3 ยังเปิดแบบเดิมได้
+    botV2: true, // กล่องบอทแบบใหม่ › แบบที่ 2 (ข้อเสนอ)
+    botV3: false, // กล่องบอทแบบใหม่ › แบบที่ 3 (ไวร์เฟรม SmartBOT)
+    botOpen: true, // แบบใหม่: เปิด/ย่อกล่องสรุปโดยบอท (ปุ่มกลางขอบบน)
     // cur = แชทที่เปิดอยู่ · เริ่มที่ยังไม่เปิดแชทไหน (เจ้าของงาน 14 ต.ค. 2026 · แบบ LINE — เปิดให้เองลูกค้าจะเห็นว่าอ่านแล้วแต่ยังไม่ตอบ)
     tab: "all", sel: chatChannels().map((m) => m.id), collapsed: {}, cur: null, view: "list", page: "console", menu: false,
     // แบบแสดงแชทที่ยังไม่ได้อ่าน (ให้ทีมเลือก 19 พ.ย. 2026): 1 พื้นแถวเขียว + ตัวเลขเขียว · 2 ตัวเลขพื้นเขียวเข้ม · 3 เน้นแบบ LINE (วงเขียวรอบรูป + เวลาเขียว + ตัวเลขเขียว)
@@ -440,6 +447,9 @@ export function toast(t) {
 export function ok(t) {
     sonner.success(t);
 }
+export function fail(t) {
+    sonner.error(t);
+}
 export function scrollMsgs() {
     st.scrollTick++;
 }
@@ -456,6 +466,28 @@ export function push(c, who, text, extra) {
         if (c.id !== st.cur) c.unread = (c.unread || 0) + 1;
         playChime();
     }
+}
+/* โหมด AI ของลูกค้า (staging 17 ธ.ค. 2026): c.ai = โหมดที่เลือกให้ลูกค้าคนนี้ · ไม่เลือก = ตามช่องทาง
+   ค่าของช่องทางใน staging ขึ้น "ตามช่องทาง (ให้ AI ตอบ)" ⇒ ทุก Channel ใช้ ให้ AI ตอบ */
+// โหมด AI ของแต่ละ Channel (ตั้งที่ ตั้งค่า › Smart Bot) · ไม่ได้ตั้ง = ค่าเริ่มต้น
+export const chAi = $state({ ...CH_AI });
+// อนุญาตส่งผ่าน Messaging API เมื่อไม่มี OA session (ตั้งค่า › Smart Bot · staging 17 ธ.ค. 2026) · ค่าเริ่มต้นปิด
+export const chApi = $state({});
+export const AI_DEFAULT = "auto";
+export const aiChannel = (c) => (c && chAi[c.merchant]) || AI_DEFAULT;
+export const aiModeOf = (c) => c.ai || aiChannel(c);
+export function setAiMode(c, v) {
+    if ((c.ai || null) === v) return;
+    c.ai = v;
+}
+// ปุ่ม "โหลดแชทเก่า" (staging 17 ธ.ค. 2026): ต่อข้อความที่เก่ากว่าไว้บนสุด แล้วปุ่มหายไปเมื่อไม่มีข้อความเก่าเหลือ
+// ข้อความใต้ปุ่มที่กดไม่ได้ในโหมด support (staging 17 ธ.ค. 2026)
+export const NO_PERM = "บัญชีนี้ไม่มีสิทธิ์ทำรายการ";
+export const SUPPORT_LABEL = "โหมด support ดูอย่างเดียว";
+export function loadOlder(c) {
+    if (!c.older || !c.older.length) return;
+    c.msgs.unshift(...c.older);
+    c.older = null;
 }
 export function accept(c) {
     if (c.status === "waiting") {
@@ -477,6 +509,23 @@ export function showPage(p) {
     if (p === "announce") db.annVersion++; // renderAnnounce() — ล้างค่าที่พิมพ์ค้างในตาราง
 }
 // agentId = เปิดการตั้งค่าระดับ Agent (ใช้กับทุก Channel ใน Agent) · ch = ชื่อ Channel · ไม่ระบุ ⇒ Channel ของแชทที่เปิดอยู่
+// ตั้งค่า › Smart Bot › เปิดส่งผ่าน Messaging API ของ Channel ⇒ แชทที่บอทส่งไม่สำเร็จใน Channel นั้น บอทส่งคำตอบที่ค้างให้ลูกค้าเองทันที
+//   แล้วจบเคส กลับเป็นโหมดเริ่มต้นของ Channel (เจ้าของงานสั่ง 18 ธ.ค. 2026 · กดจากกล่องพาไปหน้าตั้งค่าเหมือนเดิม) · คืนจำนวนแชทที่ส่งให้
+export function sendPendingViaApi(mid) {
+    let n = 0;
+    for (const c of db.cases) {
+        const f = c.bot && c.bot.fail;
+        if (c.merchant !== mid || !f || f.ack || c.bot.closed) continue;
+        const last = c.msgs[c.msgs.length - 1];
+        if (last && last.who === "admin" && last.by !== BOT) continue; // แอดมินตอบเองไปแล้ว
+        push(c, "admin", f.draft, { by: BOT });
+        f.ack = true;
+        c.bot.closed = true;
+        setAiMode(c, null);
+        n++;
+    }
+    return n;
+}
 export function openSettings(tab, ch, all, agentId) {
     if (tab) S.tab = tab;
     if (!ch && !agentId && cur()) ch = (merch(cur().merchant) || {}).name;
@@ -547,6 +596,24 @@ function resetPanel() {
     st.credit = blankCredit();
     p2pReset();
     st.rebindOpen = false;
+}
+/* เปิดเคสตัวอย่างตรงๆ (เมนูซ่อน + ลิงก์รายเคส ?case=c37&box=2 · ประชุม 18 ธ.ค. 2026 ช่วงเย็น)
+   box: 0 = แบบปัจจุบัน (staging) · 1 · 2 · 3 = แบบใหม่ · ข้ามหน้าเข้าสู่ระบบ · อัปเดต URL ให้คัดลอกส่งต่อได้ */
+export function openDemo(id, box) {
+    const c = db.cases.find((x) => x.id === id);
+    if (!c) return false;
+    if (box != null && /^[0-3]$/.test(String(box))) {
+        st.botNew = String(box) !== "0";
+        st.botV2 = String(box) === "2";
+        st.botV3 = String(box) === "3";
+    }
+    if (!st.loggedIn) login();
+    showPage("console");
+    if (canChat(c.merchant) && !st.sel.includes(c.merchant)) st.sel.push(c.merchant);
+    selectCase(id);
+    const b = !st.botNew ? "0" : st.botV3 ? "3" : st.botV2 ? "2" : "1";
+    if (typeof history !== "undefined") history.replaceState(history.state, "", "?case=" + id + "&box=" + b);
+    return true;
 }
 export function selectCase(id) {
     st.cur = id;
@@ -799,6 +866,12 @@ const members = () => {
     const seen = {};
     return db.cases.filter((x) => (!x.unbound || x.known) && !seen[x.user.username] && (seen[x.user.username] = 1));
 };
+// สมาชิกที่ตรงคำค้น (กฎเดียวกับช่องค้นหาในแผงขวา) — การ์ดบอทใช้นับว่าพบกี่ราย
+export function findMembers(v) {
+    const q = (v || "").trim().toLowerCase().replace(/-/g, "");
+    if (q.length < 2) return [];
+    return members().filter((x) => [x.user.username, x.user.mobile, x.user.fullname].join(" ").toLowerCase().replace(/-/g, "").indexOf(q) >= 0);
+}
 export function lookup(v) {
     const q = (v || "").trim().toLowerCase();
     st.lookup = v;
@@ -928,11 +1001,17 @@ export function regValidate(field) {
     return e;
 }
 // ผู้แนะนำ: ค้นหาสมาชิก (พิมพ์อย่างน้อย 2 ตัวอักษร) ⇒ เลือก ⇒ ช่องทางการตลาดเปลี่ยนเป็น "เพื่อนแนะนำ" (เปลี่ยนกลับได้)
-export function refSearch() {
+// auto = ค้นหาขณะพิมพ์ (ตั้งแต่ตัวแรก) · ช่องว่าง ⇒ ซ่อนผลโดยไม่ขึ้น error
+export function refSearch(auto) {
     const q = st.reg.refQ.trim().toLowerCase();
-    if (q.length < 2) {
+    if (auto && !q) {
+        st.reg.refRes = null;
+        st.regErr = { ...st.regErr, ref: undefined };
+        return;
+    }
+    if (!auto && q.length < 1) {
         st.reg.refRes = [];
-        st.regErr = { ...st.regErr, ref: "พิมพ์อย่างน้อย 2 ตัวอักษร" };
+        st.regErr = { ...st.regErr, ref: "พิมพ์ username เบอร์ หรือชื่อของผู้แนะนำ" };
         return;
     }
     st.regErr = { ...st.regErr, ref: undefined };
@@ -1435,7 +1514,9 @@ export { ME, BANKS, SET_TABS };
 const SIM_LINES = ["สอบถามหน่อยค่ะ", "แอดมินอยู่ไหมคะ", "รอนานแล้วนะครับ", "โอนแล้วค่ะ รบกวนเช็คให้หน่อย", "ขอบคุณครับ", "ยอดยังไม่เข้าเลยค่ะ"];
 export function simIncoming() {
     // ไม่จำลองข้อความต่อจากข้อความระบบ (ลูกค้าไม่เห็นข้อความระบบ จึงตอบกลับข้อความนั้นไม่ได้ · เจ้าของงานสั่ง 16 ต.ค. 2026)
-    const pool = visible().filter((c) => c.status !== "closed" && (c.msgs[c.msgs.length - 1] || {}).who !== "sys");
+    // ไม่สุ่มข้อความเข้าแชทเคสตัวอย่าง Smart Bot (มี c.bot) ให้แต่ละเคสคุยเรื่องเดียวจนจบ (เจ้าของงานสั่ง 18 ธ.ค. 2026)
+    //   เคสตัวอย่าง = c25–c38 (รวม Bank c31 ที่บอทตอบจบไม่มีกล่อง)
+    const pool = visible().filter((c) => c.status !== "closed" && !c.bot && !/^c(2[5-9]|3[0-8])$/.test(c.id) && (c.msgs[c.msgs.length - 1] || {}).who !== "sys");
     if (!pool.length) {
         toast("ไม่มีแชทให้จำลองข้อความเข้า — ติ๊ก Channel ใน \"เลือกแชทที่แสดง\" หรือให้แอดมินตอบต่อจากข้อความระบบก่อน");
         return;

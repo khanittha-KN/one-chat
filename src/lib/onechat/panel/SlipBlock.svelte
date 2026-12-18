@@ -17,7 +17,7 @@
     import { DL, DT, DD } from "../ui/kv.js";
     import ScanSearch from "@lucide/svelte/icons/scan-search";
     import { bankOf, money, verdictOf, slipOf, TODAY } from "../data.js";
-    import { slipRetry, slipDismiss, slipCheck } from "../store.svelte.js";
+    import { st, slipRetry, slipDismiss, slipCheck, NO_PERM } from "../store.svelte.js";
     let { c, look = "pill" } = $props(); // look = "row" ⇒ แถวในกลุ่มเมนูของแผงลูกค้า (ver2)
     // ผลที่กำลังแสดง = กำลังตรวจหรือมีผลแล้ว (pending = ยังไม่กดตรวจ ⇒ ยังไม่มีผล) · ปิดผลตรวจแล้วกลับเป็นปุ่ม
     const s = $derived(c.slip && !c.slip.hidden && (c.slip.state === "reading" || c.slip.state === "ready") ? c.slip : null);
@@ -63,10 +63,11 @@
                             <span class="block font-medium tabular-nums">{money(m.amt)} บาท</span>
                             <span class="text-muted-foreground block text-xs tabular-nums">ส่งมา {TODAY} {m.t}</span>
                         </span>
-                        <Button size="sm" onclick={() => slipCheck(c, i)}><ScanSearch data-icon="inline-start" />ตรวจสอบสลิป</Button>
+                        <Button size="sm" disabled={st.support} onclick={() => slipCheck(c, i)}><ScanSearch data-icon="inline-start" />ตรวจสอบสลิป</Button>
                     </li>
                 {/each}
             </ul>
+            {#if st.support}<p class="text-muted-foreground text-xs">{NO_PERM}</p>{/if}
         {:else if waiting}
             <p class="text-muted-foreground text-sm">ยังไม่มีสลิปในแชทนี้ (มีรูปอื่น {waiting} รูป)</p>
         {:else}
@@ -93,7 +94,7 @@
         {/if}
         <p class="text-muted-foreground text-xs">ตรวจโดย {s.by}</p>
         <div class="flex gap-2 *:flex-1">
-            {#if vd.retry}<Button data-tone="primary" data-fill="solid" size="sm" onclick={() => slipRetry(c)}><RotateCw data-icon="inline-start" />ตรวจอีกครั้ง</Button>{/if}
+            {#if vd.retry}<Button data-tone="primary" data-fill="solid" size="sm" disabled={st.support} onclick={() => slipRetry(c)}><RotateCw data-icon="inline-start" />ตรวจอีกครั้ง</Button>{/if}
             <Button variant="outline" size="sm" onclick={() => slipDismiss(c)}><X data-icon="inline-start" />ปิดผลตรวจสลิป</Button>
         </div>
     {/if}

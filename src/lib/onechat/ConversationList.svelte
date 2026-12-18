@@ -37,11 +37,6 @@
     /* แชทที่ยังไม่ได้อ่าน — ทีมแจ้งว่าดูไม่ชัด ทำ 3 แบบให้เลือก (เจ้าของงานสั่ง 19 พ.ย. 2026) · สลับได้ที่แถบท้ายรายการ
        1 พื้นแถวเขียว (แถบซ้ายยังเป็นสีประเภทเคส) + ตัวเลขพื้นเขียวเข้ม ตัวขาว · 2 ตัวเลขพื้นเขียวเข้ม ตัวขาว
        3 เน้นแบบ LINE: วงเขียวรอบรูป + เวลาเขียวตัวหนา + ตัวเลขพื้นเขียวเข้ม */
-    const UNREAD_UI = [
-        ["1", "แบบ 1", "พื้นแถวสีเขียว ตัวเลขพื้นเขียวเข้ม"],
-        ["2", "แบบ 2", "ตัวเลขพื้นเขียวเข้ม"],
-        ["3", "แบบ 3", "วงเขียวรอบรูป เวลาเขียว ตัวเลขเขียว"],
-    ];
     const ROW_UNREAD = "bg-[color-mix(in_srgb,var(--brand-accent)_20%,var(--surface-chrome))] hover:bg-[color-mix(in_srgb,var(--brand-accent)_30%,var(--surface-chrome))]";
     const stripe = (row) => (row.match(/border-l-\S+/) || [""])[0];
 </script>
@@ -156,16 +151,10 @@
             </Empty.Root>
         {/each}
     </div>
-    <!-- ตัวเลือกแบบแชทยังไม่อ่าน (ให้ทีมลองเทียบ 3 แบบ) -->
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-3 py-2">
-        <span id="unreadUiL" class="text-muted-foreground text-xs">แชทยังไม่อ่าน</span>
-        <ToggleGroup.Root type="single" variant="outline" size="sm" class="flex-1 *:flex-1" aria-labelledby="unreadUiL" bind:value={() => String(st.unreadUi), (v) => v && (st.unreadUi = Number(v))}>
-            {#each UNREAD_UI as [v, label, desc] (v)}
-                <ToggleGroup.Item value={v} title={desc} aria-label={label + ": " + desc}>{label}</ToggleGroup.Item>
-            {/each}
-        </ToggleGroup.Root>
-    </div>
+    <!-- แชทยังไม่อ่าน: ใช้แบบที่ 1 (เจ้าของงานเลือก 18 ธ.ค. 2026) · เอาตัวเลือกเทียบ 3 แบบออก -->
     <Card.Footer class="flex-wrap gap-x-3 gap-y-1 border-t py-2" aria-label="คำอธิบายประเภท">
+        <!-- staging 17 ธ.ค. 2026: เขียว = ยังไม่มีแอดมินอ่าน (สีเดียวกับแถวแชทที่ยังไม่อ่าน) -->
+        <span class="text-muted-foreground inline-flex items-center gap-1.5 text-xs"><span class="bg-brand-accent size-3 rounded-sm" aria-hidden="true"></span>ยังไม่มีแอดมินอ่าน</span>
         {#each KINDS as kd (kd.key)}
             <span class="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
                 <span class={"size-3 rounded-sm " + kd.swatch} aria-hidden="true"></span>{kd.legend}

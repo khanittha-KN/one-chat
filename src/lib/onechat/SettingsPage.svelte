@@ -61,6 +61,10 @@
     import PasswordInput from "./ui/PasswordInput.svelte";
     import { PACKS, TG_PACKS, TYPE_LBL, GUIDE, SET_TABS, stickerLabel, chanByName, PLATFORM, followersOf } from "./data.js";
     import PlatformIcon from "./ui/PlatformIcon.svelte";
+    import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
+    import { chAi, chApi, AI_DEFAULT, ok as okToast, sendPendingViaApi } from "./store.svelte.js";
+    // เปิดส่งผ่าน Messaging API ⇒ แจ้งว่าแชทที่ส่งไม่สำเร็จจะไม่ขึ้นกล่องแดงแล้ว
+    const okApi = (n) => okToast("อนุญาตส่งผ่าน Messaging API แล้ว" + (n ? " — Smart Bot ส่งคำตอบที่ค้างให้ลูกค้า " + n + " แชทแล้ว" : ""));
     import { S, db, showPage, setTab, settingsAct, simIncoming, openSettings, channelsOf, defaultsFor, defPref, forkDefault, resetItem, agentFavFor, setCloseUse, closeSetName, closeSetId, scopes, sortByOrder, setQrOrder, qrOrderOf } from "./store.svelte.js";
     import { agents, agentOf } from "./data.js";
     import Building from "@lucide/svelte/icons/building-2";
@@ -169,6 +173,7 @@
         tg: ["Telegram Bot", "เชื่อมบอท Telegram กับ Channel นี้"],
         qr: ["คีย์ลัด", "สร้างคำตอบสำเร็จรูปเป็นชุดรายการ — ข้อความ (แทรกอิโมจิได้) สติ๊กเกอร์ และรูปภาพ ส่งเรียงตามลำดับในคลิกเดียว"],
         bc: ["Broadcast — ยิงข้อความหาผู้ติดตาม", ""],
+        bot: ["Smart Bot", "โหมดของบอท AI ในช่องทางนี้ — ตอบเอง · โหมดร่าง · ไม่ใช้บอท"],
         am: ["ข้อความอัตโนมัติ", "เมื่อลูกค้าพิมพ์ข้อความที่มีคำค้นที่ตั้งไว้ ระบบจะตอบกลับอัตโนมัติด้วยข้อความที่กำหนด — รายการเหล่านี้ใช้กับไลน์เอเย่น (LINE OA) ของช่องนี้เท่านั้น"],
         sk: ["Secret Key", "คีย์สำหรับเชื่อมต่อ API ของช่องนี้"],
         pw: ["เปลี่ยนรหัสผ่าน", "เปลี่ยนรหัสผ่านสำหรับเข้าสู่ระบบของบัญชีคุณ"],
@@ -1181,6 +1186,40 @@
                 {/snippet}
                 {@render formSheet("am", S.ed.am != null, S.f.forkFrom ? "แก้ไขเป็น Custom ของ Channel นี้" : "เพิ่มการตอบกลับ", "แก้ไขการตอบกลับ: " + (S.ed.am != null ? S.am[S.ed.am]?.name : ""),
                     "เมื่อลูกค้าพิมพ์ข้อความที่ตรงคำค้น ระบบจะตอบกลับด้วยข้อความที่กำหนด", amBody, "am-save", "บันทึกการตอบกลับ", "บันทึกการแก้ไข", "am-cancel")}
+            {:else if S.tab === "bot"}
+                <!-- Smart Bot (staging 17 ธ.ค. 2026 · ข้อความตามหน้าจริง) · ค่าเริ่มต้นยึดประชุม 17 ธ.ค. (ตอบเอง) -->
+                {@const BOT_MODES = [["auto", "ตอบเอง", "บอทตอบลูกค้าเองทันที โดยไม่ต้องรอแอดมิน"], ["draft", "โหมดร่าง", "บอทร่างคำตอบไว้ให้แอดมินตรวจและกดส่งเอง — ลูกค้าไม่เห็นจนกว่าแอดมินจะส่ง"], ["off", "ไม่ใช้บอท", "บอทไม่ตอบและไม่ร่างคำตอบในช่องทางนี้ — โหมดที่ตั้งให้ลูกค้าแต่ละคนจะรอไว้ ไม่มีผลจนกว่าช่องทางนี้จะกลับมาใช้บอท"]]}
+                {@const cid = chan ? chan.id : "agent:" + S.scope.id}
+                {@const defName = BOT_MODES.find((x) => x[0] === AI_DEFAULT)[1]}
+                <Card.Root>
+                    <Card.Header>
+                        <Card.Title>โหมดของช่องทางนี้</Card.Title>
+                        <Card.Description>ใช้กับลูกค้าทุกคนที่ไม่ได้ตั้งโหมดของตัวเองไว้ · ตั้งโหมดให้ลูกค้าแต่ละคนได้ที่หัวห้องแชท</Card.Description>
+                    </Card.Header>
+                    <Card.Content class="flex flex-col gap-4">
+                        <RadioGroup.Root aria-label="โหมดของช่องทางนี้" class="gap-2" bind:value={() => chAi[cid] || AI_DEFAULT, (v) => (chAi[cid] = v)}>
+                            {#each BOT_MODES as [v, label, desc] (v)}
+                                {@const on = (chAi[cid] || AI_DEFAULT) === v}
+                                <label class={"flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors motion-reduce:transition-none " + (on ? "border-brand/60 bg-brand/10" : "hover:bg-muted/50")}>
+                                    <RadioGroup.Item value={v} class="mt-0.5" aria-describedby={"botMode-" + v} />
+                                    <span class="flex flex-col gap-0.5">
+                                        <span class="flex items-center gap-2 font-medium">{label}{#if v === AI_DEFAULT}<Badge variant="secondary">ค่าเริ่มต้น</Badge>{/if}</span>
+                                        <span id={"botMode-" + v} class="text-muted-foreground text-sm">{desc}</span>
+                                    </span>
+                                </label>
+                            {/each}
+                        </RadioGroup.Root>
+                        {#if !chAi[cid]}<p class="text-muted-foreground text-xs">ช่องทางนี้ยังไม่เคยตั้งโหมด — ใช้ค่าเริ่มต้น ({defName})</p>{/if}
+                        <div class="flex items-start gap-3 border-t pt-4">
+                            <Checkbox id="botApi" class="mt-0.5" aria-describedby="botApiHint" bind:checked={() => !!chApi[cid], (v) => ((chApi[cid] = v), v && okApi(sendPendingViaApi(cid)))} />
+                            <div class="flex flex-col gap-0.5">
+                                <label for="botApi" class="cursor-pointer font-medium">อนุญาตส่งผ่าน Messaging API เมื่อไม่มี OA session</label>
+                                <p id="botApiHint" class="text-muted-foreground text-sm">เมื่อผู้ช่วย (OA) ไม่ได้ล็อกอิน บอทจะส่งข้อความผ่าน Messaging API แทน (ใช้โควตาข้อความ push) · ถ้าปิด บอทจะส่งเคสให้แอดมินรับช่วงต่อทันที</p>
+                            </div>
+                        </div>
+                        <p class="text-muted-foreground flex items-center gap-1.5 text-sm"><Lock class="size-3.5" aria-hidden="true" />เปลี่ยนโหมดได้เฉพาะบัญชีที่ Role มีสิทธิ์ “ตั้งค่าช่องทาง” ของ Smart Bot</p>
+                    </Card.Content>
+                </Card.Root>
             {:else if S.tab === "sk"}
                 <Card.Root>
                     <Card.Content class="gap-4">

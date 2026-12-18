@@ -16,7 +16,7 @@
     import Status from "../ui/Status.svelte";
     import FoldCard from "../ui/FoldCard.svelte";
     import { platformOf } from "../data.js";
-    import { db, st, lookup, pickMember, bindMember, rebindCancel, unbindMember, unbindAsk } from "../store.svelte.js";
+    import { db, st, lookup, pickMember, bindMember, rebindCancel, unbindMember, unbindAsk, NO_PERM } from "../store.svelte.js";
     let { c } = $props();
     const u = $derived(c?.user);
     const bound = $derived(c && !c.unbound);
@@ -70,7 +70,7 @@
                     {@const here = bound && m.user.username === u.username}
                     <Item.Root variant="outline" size="sm">
                         {#snippet child({ props })}
-                            <button type="button" {...props} class={props.class + " hover:bg-muted text-start"} aria-label={"ผูกสมาชิกคนนี้กับแชทนี้: " + m.user.username} onclick={() => pickMember(m.id)}>
+                            <button type="button" {...props} class={props.class + " hover:bg-muted text-start"} aria-label={"ผูกสมาชิกคนนี้กับแชทนี้: " + m.user.username} disabled={st.support} onclick={() => pickMember(m.id)}>
                                 <Item.Content class="min-w-0">
                                     <Item.Title class="w-full"><span class="truncate">{m.user.username}</span>{#if here}<Status tone="success">ผูกอยู่</Status>{/if}</Item.Title>
                                     <Item.Description class="truncate">{m.user.fullname} · <span class="tabular-nums">{m.user.mobile}</span></Item.Description>
@@ -80,6 +80,7 @@
                     </Item.Root>
                 {/each}
             </div>
+            {#if st.support}<p class="text-muted-foreground text-xs">ผูก: {NO_PERM}</p>{/if}
         {/if}
     {/if}
 
@@ -112,10 +113,11 @@
                 {#if st.rebindOpen}
                     <Button variant="outline" size="sm" onclick={closeSearch}>ยกเลิก</Button>
                 {:else}
-                    <Button variant="outline" size="sm" onclick={() => (st.rebindOpen = true)}><ArrowLeftRight data-icon="inline-start" />ผูกกับบัญชีอื่น</Button>
-                    <Button data-tone="destructive" data-fill="outline" size="sm" onclick={() => unbindAsk(c)}><Unlink data-icon="inline-start" />ยกเลิกการผูก</Button>
+                    <Button variant="outline" size="sm" disabled={st.support} onclick={() => (st.rebindOpen = true)}><ArrowLeftRight data-icon="inline-start" />ผูกกับบัญชีอื่น</Button>
+                    <Button data-tone="destructive" data-fill="outline" size="sm" disabled={st.support} onclick={() => unbindAsk(c)}><Unlink data-icon="inline-start" />ยกเลิกการผูก</Button>
                 {/if}
             </div>
+            {#if st.support}<p class="text-muted-foreground text-xs">เลิกผูก: {NO_PERM}</p>{/if}
         {/if}
     {/if}
 </FoldCard>

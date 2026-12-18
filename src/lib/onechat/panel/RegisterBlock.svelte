@@ -12,7 +12,7 @@
     import { Button } from "$lib/components/ui/button/index.js";
     import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
     import { BANKS, bankOf } from "../data.js";
-    import { db, st, regCheck, regSubmit, regConfirm, regAskCancel, regClear, askAcc, sendReg, regValidate, MKT, refSearch, refPick, refClear, partnerLookup } from "../store.svelte.js";
+    import { db, st, regCheck, regSubmit, regConfirm, regAskCancel, regClear, askAcc, sendReg, regValidate, MKT, refSearch, refPick, refClear, partnerLookup, NO_PERM } from "../store.svelte.js";
     let { c, look = "pill" } = $props(); // look = "row" ⇒ แถวในกลุ่มเมนูของแผงลูกค้า (ver2)
     const bad = $derived(st.regMsg && !st.regMsg.ok);
     const refRes = $derived((st.reg.refRes || []).map((id) => db.cases.find((x) => x.id === id)).filter(Boolean));
@@ -82,10 +82,9 @@
                     <Item.Actions><Button variant="ghost" size="icon-sm" aria-label="เอาผู้แนะนำออก" onclick={refClear}><X /></Button></Item.Actions>
                 </Item.Root>
             {:else}
-                <div class="flex gap-2">
-                    <Input id="regRef" class="min-w-0 flex-1" autocomplete="off" placeholder="username / เบอร์ / ชื่อ ของผู้แนะนำ" bind:value={st.reg.refQ} onkeydown={(e) => e.key === "Enter" && refSearch()} />
-                    <Button variant="outline" class="shrink-0" onclick={refSearch}>ค้นหา</Button>
-                </div>
+                <!-- ค้นหาอัตโนมัติตั้งแต่พิมพ์ตัวแรก ไม่มีปุ่มค้นหา (ประชุม 18 ธ.ค. 2026 · เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
+                <Input id="regRef" type="search" autocomplete="off" placeholder="พิมพ์ username / เบอร์ / ชื่อ ของผู้แนะนำ" aria-describedby="regRefHint" bind:value={st.reg.refQ} oninput={() => refSearch(true)} onkeydown={(e) => e.key === "Enter" && refSearch()} />
+                <p id="regRefHint" class="sr-only" role="status">{st.reg.refRes ? (refRes.length ? "พบ " + refRes.length + " รายการ" : "ไม่พบสมาชิก") : ""}</p>
                 {@render err("ref")}
                 {#if st.reg.refRes}
                     {#if refRes.length}
@@ -139,15 +138,18 @@
         </div>
     {:else}
         <div class="flex gap-2 *:flex-1">
-            <Button onclick={() => regSubmit(c)}><UserPlus data-icon="inline-start" />สมัครสมาชิก</Button>
+            <!-- ล้างฟอร์มซ้าย · สมัครสมาชิกขวา (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
             <Button variant="outline" onclick={regClear}>ล้างฟอร์ม</Button>
+            <Button disabled={st.support} onclick={() => regSubmit(c)}><UserPlus data-icon="inline-start" />สมัครสมาชิก</Button>
         </div>
     {/if}
     {#if c}
         <Button variant="secondary" title="ใส่ข้อความขอเลขบัญชีในช่องพิมพ์ แล้วกดส่งเอง" onclick={() => askAcc(c)}>ขอเลขบัญชีลูกค้า</Button>
+        {#if st.support}<p class="text-muted-foreground text-xs">{NO_PERM}</p>{/if}
         <Field.Field>
-            <Button disabled={!c.lastReg} title="ส่งชื่อผู้ใช้ (เบอร์โทร) และรหัสผ่านของสมาชิกที่เพิ่งสมัครให้ลูกค้าในแชทนี้" onclick={() => sendReg(c)}><Send data-icon="inline-start" />ส่งข้อมูลให้ลูกค้า</Button>
+            <Button disabled={!c.lastReg || st.support} title="ส่งชื่อผู้ใช้ (เบอร์โทร) และรหัสผ่านของสมาชิกที่เพิ่งสมัครให้ลูกค้าในแชทนี้" onclick={() => sendReg(c)}><Send data-icon="inline-start" />ส่งข้อมูลให้ลูกค้า</Button>
             {#if !c.lastReg}<Field.Description class="text-xs">กดได้หลังสมัครสมาชิกสำเร็จ</Field.Description>{/if}
         </Field.Field>
     {/if}
+    {#if !c && st.support}<p class="text-muted-foreground text-xs">{NO_PERM}</p>{/if}
 </FoldCard>

@@ -26,7 +26,7 @@
     import { DLS, DTS, DDS } from "../ui/kv.js";
     import { P2P_ACC, p2pAcc, bankOf, money, thDateTime } from "../data.js";
     import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-    import { st, ok, p2pSubmit, p2pConfirm, p2pTime, p2pBal, p2pRefresh } from "../store.svelte.js";
+    import { st, ok, p2pSubmit, p2pConfirm, p2pTime, p2pBal, p2pRefresh, NO_PERM } from "../store.svelte.js";
     let { c } = $props();
     const f = $derived(st.p2p);
     const acc = $derived(p2pAcc(f.acc));
@@ -231,7 +231,8 @@
                 </Alert.Description>
             </Alert.Root>
         {/if}
-        <Button class="w-full" onclick={p2pSubmit}><Check data-icon="inline-start" />ยืนยันแจ้งฝาก</Button>
+        <Button class="w-full" disabled={st.support} onclick={p2pSubmit}><Check data-icon="inline-start" />ยืนยันแจ้งฝาก</Button>
+        {#if st.support}<p class="text-muted-foreground text-xs">{NO_PERM}</p>{/if}
     {/if}
 
 </FoldCard>

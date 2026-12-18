@@ -11,7 +11,7 @@
     import { Input } from "$lib/components/ui/input/index.js";
     import { Button } from "$lib/components/ui/button/index.js";
     import { money } from "../data.js";
-    import { st, saveCredit, confirmCredit, creditCancel } from "../store.svelte.js";
+    import { st, saveCredit, confirmCredit, creditCancel, NO_PERM } from "../store.svelte.js";
     let { c } = $props();
     const add = $derived(st.credit.type === "add");
     // รับเฉพาะตัวเลข ทศนิยม 2 ตำแหน่ง · ใส่ลูกน้ำให้เอง (1000 → 1,000)
@@ -56,10 +56,11 @@
             <p class="text-success flex items-center gap-1.5 text-sm" role="status"><CircleCheck class="size-4 shrink-0" aria-hidden="true" />{st.credit.msg}</p>
         {/if}
         {#if add}
-            <Button onclick={() => saveCredit(c)}><Save data-icon="inline-start" />บันทึก</Button>
+            <Button disabled={st.support} onclick={() => saveCredit(c)}><Save data-icon="inline-start" />บันทึก</Button>
         {:else}
-            <Button data-tone="destructive" data-fill="solid" onclick={() => saveCredit(c)}><Save data-icon="inline-start" />บันทึก</Button>
+            <Button data-tone="destructive" data-fill="solid" disabled={st.support} onclick={() => saveCredit(c)}><Save data-icon="inline-start" />บันทึก</Button>
         {/if}
+        {#if st.support}<p class="text-muted-foreground text-xs">{NO_PERM}</p>{/if}
     {:else}
         <!-- ขั้นยืนยัน: สรุปรายการก่อนปรับจริง -->
         <div class={"flex flex-col gap-2 rounded-lg border p-3 " + (add ? "border-success/40 bg-success/5" : "border-destructive/40 bg-destructive/5")} role="alertdialog" aria-labelledby="crT">

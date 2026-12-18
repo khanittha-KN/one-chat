@@ -1,4 +1,4 @@
-<!-- แถบบน 64px — DESIGN-SYSTEM §9.1: โลโก้ · กลับหน้า SmartHub · (ว่าง) · คู่มือการใช้งาน · ไปหน้า Auto fast · สลับธีม · เสียง · เมนู -->
+<!-- แถบบน 64px — DESIGN-SYSTEM §9.1: โลโก้ · กลับหน้า Smart Liff · (ว่าง) · คู่มือการใช้งาน · ไปหน้า Auto fast · สลับธีม · เสียง · เมนู -->
 <script>
     import MenuIcon from "@lucide/svelte/icons/menu";
     import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -16,8 +16,9 @@
     import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
     import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
     import { Separator } from "$lib/components/ui/separator/index.js";
-    import { MENU_GROUPS } from "./data.js";
-    import { st, go, showPage, ME, toast } from "./store.svelte.js";
+    import { MENU_GROUPS, DEMO_CASES } from "./data.js";
+    import Presentation from "@lucide/svelte/icons/presentation";
+    import { st, go, showPage, ME, toast, openDemo } from "./store.svelte.js";
     import { theme, setTheme, THEMES } from "$lib/theme.svelte.js";
     const curTheme = $derived(THEMES.find((t) => t.id === theme.mode) || THEMES[0]);
 </script>
@@ -42,11 +43,33 @@
     <!-- ชื่อหน้า "• แชท" เอาออกจากจอ (เจ้าของงานสั่ง 15 ต.ค. 2026) — คงหัวข้อไว้ให้โปรแกรมอ่านหน้าจอ -->
     <h1 class="sr-only">แชท (ออนไลน์)</h1>
     <Separator orientation="vertical" class="hidden h-5 sm:block" />
-    <!-- กลับหน้า SmartHub (ระบบหลักที่เปิด OneChat มา) · ถัดจากโลโก้ -->
-    <Button variant="outline" size="sm" aria-label="กลับหน้า SmartHub" onclick={() => toast("กลับหน้า SmartHub (ยังไม่มีลิงก์จริง)")}>
-        <ArrowLeft data-icon="inline-start" /><span class="hidden sm:inline">กลับหน้า SmartHub</span>
+    <!-- กลับหน้า Smart Liff (ระบบหลักที่เปิด OneChat มา · ชื่อตามภาพหน้าจริง 15 ธ.ค. 2569) · ถัดจากโลโก้ -->
+    <Button variant="outline" size="sm" aria-label="กลับหน้า Smart Liff" onclick={() => toast("กลับหน้า Smart Liff (ยังไม่มีลิงก์จริง)")}>
+        <ArrowLeft data-icon="inline-start" /><span class="hidden sm:inline">กลับหน้า Smart Liff</span>
     </Button>
     <span class="flex-1"></span>
+
+    <!-- เปิดเคสตัวอย่างทีละเคส (ประชุม 18 ธ.ค. 2026 ช่วงเย็น) · ย้ายออกจากเมนู ☰ มาไว้บนแถบบน (เจ้าของงานสั่ง 18 ธ.ค. 2026)
+         เลือกแล้ว URL เปลี่ยนเป็นลิงก์ของเคสนั้น (?case=…&box=…) ส่งต่อได้ -->
+    <DropdownMenu.Root>
+        <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} aria-label="เปิดเคสตัวอย่าง">
+            <Presentation data-icon="inline-start" /><span class="hidden md:inline">เปิดเคสตัวอย่าง</span><ChevronDown data-icon="inline-end" class="text-muted-foreground" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="max-h-(--bits-dropdown-menu-content-available-height) w-72 overflow-y-auto p-1.5">
+            {#each DEMO_CASES as [group, items], gi (group)}
+                {#if gi > 0}<DropdownMenu.Separator class="my-1" />{/if}
+                <DropdownMenu.Group>
+                    <DropdownMenu.Label class="text-muted-foreground px-2 py-1 text-xs font-medium">{group}</DropdownMenu.Label>
+                    {#each items as [id, name, sit] (id)}
+                        <DropdownMenu.Item class="flex-col items-start gap-0 py-1.5" onSelect={() => openDemo(id)}>
+                            <span class="font-medium">{sit}</span><span class="text-muted-foreground text-xs">{name}</span>
+                        </DropdownMenu.Item>
+                    {/each}
+                </DropdownMenu.Group>
+            {/each}
+        </DropdownMenu.Content>
+    </DropdownMenu.Root>
+    <!-- ปุ่ม "หยุด Smart Bot ชั่วคราว" เอาออกแล้ว (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
     <!-- คู่มือการใช้งาน (เว็บจริง 15 พ.ย. 2026) — เปิดคู่มือ HTML ในแท็บใหม่ -->
     <a href="/manual/index.html" target="_blank" rel="noopener" class={buttonVariants({ variant: "outline", size: "sm" })} aria-label="คู่มือการใช้งาน (เปิดแท็บใหม่)">
         <BookOpen data-icon="inline-start" /><span class="hidden md:inline">คู่มือการใช้งาน</span>
@@ -116,6 +139,7 @@
                     {/each}
                 </DropdownMenu.Group>
             {/each}
+            <!-- เอาตัวเลือกกล่อง Smart Bot (staging · แบบ 1 · แบบ 2 · แบบ 3) ออกจากเมนู ใช้แบบ 2 อย่างเดียว (เจ้าของงานสั่ง 18 ธ.ค. 2026) -->
         </DropdownMenu.Content>
     </DropdownMenu.Root>
 </header>

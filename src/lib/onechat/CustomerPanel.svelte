@@ -10,6 +10,7 @@
     import MessageCircle from "@lucide/svelte/icons/message-circle";
     import X from "@lucide/svelte/icons/x";
     import UserRound from "@lucide/svelte/icons/user-round";
+    import Info from "@lucide/svelte/icons/info";
     import * as Empty from "$lib/components/ui/empty/index.js";
     import * as Item from "$lib/components/ui/item/index.js";
     import * as Tabs from "$lib/components/ui/tabs/index.js";
@@ -100,6 +101,10 @@
         {#if c.justReg}<RegisterBlock {c} />{/if}
         {#if slipCard}<SlipBlock {c} />{/if}
         {#if !oaOk}<LineStatusBlock {c} look="alert" />{/if}
+        {#if st.support}
+            <!-- โหมด support (staging 17 ธ.ค. 2026) -->
+            <p class="border-info/40 bg-info/10 text-info flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium" role="note"><Info class="size-4 shrink-0" aria-hidden="true" />บัญชีนี้ดูข้อมูลได้อย่างเดียว — ไม่มีสิทธิ์ทำรายการ</p>
+        {/if}
 
         <!-- 3. แท็บตามเรื่อง -->
         <Tabs.Root bind:value={st.panelTab} class="gap-3">
@@ -150,6 +155,10 @@
         <!-- ยังไม่ผูกสมาชิก: ผูก หรือสมัครใหม่ ก่อน -->
         {#if slipCard}<SlipBlock {c} />{/if}
         {#if !oaOk}<LineStatusBlock {c} look="alert" />{/if}
+        {#if st.support}
+            <!-- โหมด support (staging 17 ธ.ค. 2026) -->
+            <p class="border-info/40 bg-info/10 text-info flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium" role="note"><Info class="size-4 shrink-0" aria-hidden="true" />บัญชีนี้ดูข้อมูลได้อย่างเดียว — ไม่มีสิทธิ์ทำรายการ</p>
+        {/if}
         <LookupBlock {c} />
         <!-- ยังไม่ผูก ⇒ ฟอร์มสมัครสมาชิกกางเป็นการ์ด (ลองเป็นแถวเปิดหน้าต่างแล้ว เจ้าของงานให้กลับแบบเดิม 23 พ.ย. 2026) -->
         <RegisterBlock {c} />
